@@ -55,20 +55,42 @@ namespace VideoWallpaper
                     }
                 }) { IsBackground = true }.Start();
 
+                AutoStart.RefreshPath();
+
+                // --tray = dijalankan otomatis oleh Windows saat login.
                 bool trayOnly = args.Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase));
                 if (!trayOnly) main.Show();
 
-                if (settings.PlayOnLaunch && settings.Videos.Count > 0)
-                {
-                    // Saat login Windows, beri waktu Explorer siap dulu.
-                    var t = new System.Windows.Forms.Timer { Interval = trayOnly ? 4000 : 300 };
-                    t.Tick += (a, b) => { t.Stop(); t.Dispose(); engine.Start(); };
-                    t.Start();
-                }
+                // Saat autostart, wallpaper selalu dipasang (itulah tujuan autostart).
+                if ((trayOnly || settings.PlayOnLaunch) && settings.Videos.Count > 0)
+                    StartWhenDesktopReady(trayOnly);
 
                 Application.Run();
                 GC.KeepAlive(mutex);
             }
+        }
+
+        /// <summary>
+        /// Setelah restart, Explorer/desktop belum tentu siap. Coba pasang wallpaper berulang
+        /// (tiap 3 detik, maksimal ~2 menit) sampai berhasil.
+        /// </summary>
+        static void StartWhenDesktopReady(bool atLogin)
+        {
+            int tries = 0;
+            var t = new System.Windows.Forms.Timer { Interval = atLogin ? 5000 : 300 };
+            t.Tick += (a, b) =>
+            {
+                t.Interval = 3000;
+                tries++;
+                if (exiting || engine.IsRunning) { t.Stop(); t.Dispose(); return; }
+                if (engine.Start() || settings.Videos.Count == 0 || tries >= 40)
+                {
+                    t.Stop(); t.Dispose();
+                    if (!engine.IsRunning && atLogin && engine.LastError != null)
+                        tray.ShowTip("Wallpaper gagal dipasang otomatis: " + engine.LastError);
+                }
+            };
+            t.Start();
         }
 
         static void ShowMain()

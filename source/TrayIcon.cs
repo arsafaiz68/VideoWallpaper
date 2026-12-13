@@ -29,11 +29,20 @@ namespace VideoWallpaper
             {
                 if (engine.IsRunning) engine.Stop(); else engine.Start();
             });
-            menu.Items.AddRange(new ToolStripItem[] { miNext, miPrev, miPause, miStartStop, new ToolStripSeparator() });
+            var miAutoStart = new ToolStripMenuItem("Jalankan saat Windows mulai", null, (a, b) =>
+            {
+                bool want = !AutoStart.IsEnabled();
+                if (AutoStart.Set(want))
+                    ShowTip(want ? "Startup aktif: wallpaper akan otomatis jalan setelah restart."
+                                 : "Startup dimatikan.");
+            });
+            menu.Items.AddRange(new ToolStripItem[] { miNext, miPrev, miPause, miStartStop, new ToolStripSeparator(),
+                miAutoStart, new ToolStripSeparator() });
             menu.Items.Add("Keluar", null, (a, b) => exitApp());
 
             menu.Opening += (a, b) =>
             {
+                miAutoStart.Checked = AutoStart.IsEnabled();
                 miNext.Enabled = miPrev.Enabled = miPause.Enabled = engine.IsRunning;
                 miPause.Text = engine.IsPaused ? "Lanjutkan" : "Jeda";
                 miStartStop.Text = engine.IsRunning ? "Hentikan wallpaper" : "Pasang wallpaper";
