@@ -177,10 +177,14 @@ namespace VideoWallpaper
             // Lainnya
             cbCovered.Text = "Jeda saat ada jendela fullscreen/maximize";
             cbAutoStart.Text = "Jalankan otomatis saat Windows mulai";
-            cbPlayOnLaunch.Text = "Langsung pasang wallpaper saat dibuka";
+            cbAutoStart.Font = boldFont;
+            cbPlayOnLaunch.Text = "Langsung pasang wallpaper saat dibuka manual";
+            right.Controls.Add(MakeGroup("Startup Windows", cbAutoStart,
+                Hint("Jika aktif, setelah PC dinyalakan/restart aplikasi berjalan di tray dan " +
+                     "wallpaper video langsung diputar (playlist terakhir).")));
             right.Controls.Add(MakeGroup("Lainnya", cbCovered,
                 Hint("Menghemat CPU/GPU & baterai saat desktop tidak terlihat."),
-                cbAutoStart, cbPlayOnLaunch,
+                cbPlayOnLaunch,
                 Hint("Menutup jendela ini tidak menghentikan wallpaper; aplikasi tetap berjalan di system tray. " +
                      "Pilih \"Keluar\" dari menu ikon tray untuk menutup sepenuhnya.")));
 
@@ -245,7 +249,26 @@ namespace VideoWallpaper
                 eng.Reattach();
             };
             cbCovered.CheckedChanged += (a, b) => { if (loading) return; s.PauseWhenCovered = cbCovered.Checked; s.Save(); };
-            cbAutoStart.CheckedChanged += (a, b) => { if (loading) return; AutoStart.Set(cbAutoStart.Checked); };
+            cbAutoStart.CheckedChanged += (a, b) =>
+            {
+                if (loading) return;
+                bool want = cbAutoStart.Checked;
+                if (!AutoStart.Set(want))
+                {
+                    MessageBox.Show(this, "Gagal mengubah pengaturan startup Windows.", "Video Wallpaper",
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    loading = true; cbAutoStart.Checked = AutoStart.IsEnabled(); loading = false;
+                    return;
+                }
+                if (want && s.Videos.Count == 0)
+                    TrayTip?.Invoke("Startup aktif. Tambahkan video ke playlist agar wallpaper diputar saat Windows mulai.");
+            };
+            // Sinkronkan lagi saat jendela dibuka (mungkin diubah dari menu tray / Task Manager).
+            VisibleChanged += (a, b) =>
+            {
+                if (!Visible) return;
+                loading = true; cbAutoStart.Checked = AutoStart.IsEnabled(); loading = false;
+            };
             cbPlayOnLaunch.CheckedChanged += (a, b) => { if (loading) return; s.PlayOnLaunch = cbPlayOnLaunch.Checked; s.Save(); };
 
             ResumeLayout(true);
